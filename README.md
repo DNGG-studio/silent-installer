@@ -1,0 +1,60 @@
+# Silent Installer（確認なしインストール用の管理者アプリ）
+
+Redmi 14C は SIM スロットが壊れていて、Xiaomi の「USB 経由でインストール」をオンにできない。
+そのため `adb install` で新しいアプリを入れるたびに、スマホで「インストール」を押す必要がある。
+
+このアプリを端末の管理者（デバイス オーナー）にすると、PC から確認なしでインストール・アンインストールできる。
+Redmi は PC からの管理者登録（`dpm set-device-owner`）を拒むので、**初期化して最初の設定画面で QR コードから登録する**。
+
+## 中身
+
+| ファイル | 役目 |
+|---|---|
+| `app/` | 管理者アプリ本体（jp.dngg.silentinstaller、約 15 KB、ライブラリなし） |
+| `silent-installer.jks` / `keystore.properties` | 署名の鍵。**なくすと QR の照合も更新もできなくなる。リポジトリに入れない。別の場所にも控える** |
+| `make-qr.py` | 登録用の QR コード（`provisioning-qr.png`）を作る |
+| `../adb-install.ps1` | `adb install` の代わり。管理者アプリが管理者なら確認なしで入れる |
+
+## PC から呼ぶコマンド
+
+```powershell
+adb install -r app.apk                       # プロファイルの adb 関数 → adb-install.ps1 → 管理者アプリ
+adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
+adb shell am instrument -w -e cmd uninstall -e pkg <パッケージ名> jp.dngg.silentinstaller/.Command
+adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # 管理者を外す（初期化は要らない）
+```
+
+## エミュレータで確かめたこと（2026-11-27、Android 16 の Play 入りイメージ、AVD「DO_Test」）
+
+- `dpm set-device-owner` で登録 → 新しいアプリ（ゆびラケ 10 MB）が確認なしで約 4 秒で入った
+- アンインストールも確認なしでできた
+- `release` で管理者を外せた。外したあと `adb-install.ps1` は今までのやり方（普通の adb install）に戻った
+- 管理者になっても、アカウントの追加やアプリの入手元の制限は付かない（`dumpsys user` で確認）
+
+**確かめていないこと**：QR コードからの登録そのもの（Redmi の初期化が要る）、管理者になった Redmi での Play ストアの動き。
+
+## 初期化の前にやること
+
+1. **写真・動画など残したいものを PC か Google フォトに移す**（初期化ですべて消える）
+2. スマホで使っている Google アカウントのパスワードを手元に用意する。2 段階認証の手段も確認する
+3. **Mi アカウントからサインアウトし、「デバイスを探す」をオフにする**。オンのまま初期化すると、起動時に Mi アカウントのパスワードを聞かれる
+4. LINE などアプリごとの引き継ぎ（トーク履歴のバックアップなど）を済ませる
+5. 自宅の Wi-Fi のパスワードを手元に用意する
+6. PC で `provisioning-qr.png` を画面に大きく表示しておく
+
+## 初期化と登録の手順
+
+1. 設定 →「デバイス情報」→「工場出荷時の状態に戻す」→ すべてのデータを消去
+2. 起動したら、**最初の画面（言語を選ぶ・「ようこそ」の画面）の何もないところを 6 回続けてタップ**する
+   - QR コードの読み取り画面（またはカメラの準備のための Wi-Fi 接続）が出たら成功
+   - 何も起きないとき：言語を選んで次の画面へ進み、そこでも 6 回タップを試す。Wi-Fi の選択画面まで進んでも出ないときは、この機種では QR 登録ができない（そのまま普通に設定を進めれば、元の使い方に戻る）
+3. Wi-Fi に接続し、PC に表示した QR コードを読ませる
+4. 「この端末は組織が管理します」と出るので進む。管理者アプリが自動でダウンロードされ、登録される
+5. そのあとは普通の設定。Google アカウントでログインし、Play ストアからアプリを入れ直す
+6. 開発者向けオプションと USB デバッグをオンにし直し、PC を許可する
+7. PC で `adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command` → `result=device-owner` なら完了
+
+## 元に戻すとき
+
+`adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command` で管理者を外せる（初期化は要らない）。
+外したあとはアプリとしてアンインストールできる。

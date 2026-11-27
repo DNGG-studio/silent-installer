@@ -1,0 +1,13 @@
+# 署名の鍵は絶対に上げない
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+.gradle/
+.gradle2/
+build/
+app/build/
+.idea/
+*.iml
+provisioning-qr.png
