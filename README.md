@@ -34,7 +34,11 @@ adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # �
 - `release` で管理者を外せた。外したあと `adb-install.ps1` は今までのやり方（普通の adb install）に戻った
 - 管理者になっても、アカウントの追加やアプリの入手元の制限は付かない（`dumpsys user` で確認）
 
-**確かめていないこと**：QR コードからの登録そのもの（Redmi の初期化が要る）、管理者になった Redmi での Play ストアの動き。
+## Redmi 14C で確かめたこと（2026-11-27、HyperOS・Android 16）
+
+- 初期化 →「ようこそ」画面を 6 回タップ → QR を読ませて登録できた（`result=device-owner`）
+- `adb install`（プロファイルの adb 関数経由）で、新しいアプリが確認なしで入った。約 20 秒（Play プロテクトの検査が約 8 秒）
+- 初期化の直後は、Play の復元や Google Play 開発者サービスの更新の順番待ちで、90% のまま約 6 分止まった。落ち着けば普通に入る
 
 ## 初期化の前にやること
 
