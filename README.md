@@ -12,7 +12,10 @@ Redmi は PC からの管理者登録（`dpm set-device-owner`）を拒むので
 |---|---|
 | `app/` | 管理者アプリ本体（jp.dngg.silentinstaller、約 15 KB、ライブラリなし） |
 | `silent-installer.jks` / `keystore.properties` | 署名の鍵。**なくすと QR の照合も更新もできなくなる。リポジトリに入れない。別の場所にも控える** |
-| `make-qr.py` | 登録用の QR コード（`provisioning-qr.png`）を作る |
+| `make-qr.py` | 登録用の QR コード（`provisioning-qr.png`）と中身（`provisioning.json`）を作る |
+
+QR が読み込む APK は Release v1.0.0 の `silent-installer.apk`（https://github.com/DNGG-studio/silent-installer/releases/download/v1.0.0/silent-installer.apk）。
+QR を作り直すとき：`python make-qr.py <APK の URL>`。同じ鍵で署名していれば、APK を差し替えても照合値は変わらない。
 | `../adb-install.ps1` | `adb install` の代わり。管理者アプリが管理者なら確認なしで入れる |
 
 ## PC から呼ぶコマンド
