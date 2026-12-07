@@ -24,6 +24,7 @@ QR を作り直すとき：`python make-qr.py <APK の URL>`。同じ鍵で署�
 adb install -r app.apk                       # プロファイルの adb 関数 → adb-install.ps1 → 管理者アプリ
 adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
 adb shell am instrument -w -e cmd uninstall -e pkg <パッケージ名> jp.dngg.silentinstaller/.Command
+adb shell am instrument -w -e cmd lock jp.dngg.silentinstaller/.Command      # 画面を消してロックする（v1.1.0 から）
 adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # 管理者を外す（初期化は要らない）
 ```
 
@@ -39,6 +40,16 @@ adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # �
 - 初期化 →「ようこそ」画面を 6 回タップ → QR を読ませて登録できた（`result=device-owner`）
 - `adb install`（プロファイルの adb 関数経由）で、新しいアプリが確認なしで入った。約 20 秒（Play プロテクトの検査が約 8 秒）
 - 初期化の直後は、Play の復元や Google Play 開発者サービスの更新の順番待ちで、90% のまま約 6 分止まった。落ち着けば普通に入る
+
+## 画面を消す `lock`（v1.1.0、2026-12-07）
+
+Redmi は `input keyevent KEYCODE_SLEEP` が拒否され、USB 給電中は「スリープモードにしない」で時間がたっても画面が消えない。
+そのため管理者アプリの `lockNow()` で消す（`device_admin.xml` に `force-lock` を足した）。
+
+- 管理者アプリの更新は、普通の `adb install -r` で入った（Redmi でも更新は拒否されない）。鍵は NAS の `04_鍵\01_アプリの署名鍵\silent-installer\`
+- **更新しただけでは `force-lock` が効かない**（`No active admin ... for policy #3`）。管理者の権限は起動時に読み直されるので、**端末を 1 回再起動する**
+- 再起動後、Redmi で `lock` → 画面が消えた（Awake → Asleep）。USB 給電中でも消えたまま
+- QR が読み込む Release v1.0.0 の APK は `force-lock` なし。初期化して登録し直したときは、この版に更新して再起動する
 
 ## 初期化の前にやること
 

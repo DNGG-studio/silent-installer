@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
  *   adb shell am instrument -w -e cmd install -e path /sdcard/Android/data/jp.dngg.silentinstaller/files/app.apk jp.dngg.silentinstaller/.Command
  *   adb shell am instrument -w -e cmd uninstall -e pkg jp.example jp.dngg.silentinstaller/.Command
  *   adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
+ *   adb shell am instrument -w -e cmd lock jp.dngg.silentinstaller/.Command     （画面を消してロックする）
  *   adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   （管理者を外す。初期化は要らない）
  * 結果は INSTRUMENTATION_RESULT: result=... と INSTRUMENTATION_RESULT: ok=true/false で返す。
  */
@@ -70,6 +71,13 @@ public class Command extends Instrumentation {
                     result = r[1];
                     break;
                 }
+                case "lock":
+                    // 画面を消してロックする。Redmi は input keyevent が拒否され、
+                    // USB 給電中は「スリープモードにしない」で時間がたっても消えないため
+                    dpm.lockNow();
+                    ok = true;
+                    result = "locked";
+                    break;
                 case "release":
                     if (owner) dpm.clearDeviceOwnerApp(ctx.getPackageName());
                     ok = true;
