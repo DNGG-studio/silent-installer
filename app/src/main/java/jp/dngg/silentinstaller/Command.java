@@ -2,6 +2,7 @@ package jp.dngg.silentinstaller;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.admin.DevicePolicyManager;
 import android.content.Context;
@@ -9,6 +10,7 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,6 +25,7 @@ import java.util.concurrent.TimeUnit;
  *   adb shell am instrument -w -e cmd uninstall -e pkg jp.example jp.dngg.silentinstaller/.Command
  *   adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
  *   adb shell am instrument -w -e cmd lock jp.dngg.silentinstaller/.Command     （画面を消してロックする）
+ *   adb shell am instrument -w -e cmd wake jp.dngg.silentinstaller/.Command     （画面をつけてロック画面を外す）
  *   adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   （管理者を外す。初期化は要らない）
  * 結果は INSTRUMENTATION_RESULT: result=... と INSTRUMENTATION_RESULT: ok=true/false で返す。
  */
@@ -78,6 +81,13 @@ public class Command extends Instrumentation {
                     ok = true;
                     result = "locked";
                     break;
+                case "wake": {
+                    // 画面をつけてロック画面を外す。Redmi は input keyevent が拒否されるため
+                    String[] r = wake(ctx);
+                    ok = "0".equals(r[0]);
+                    result = r[1];
+                    break;
+                }
                 case "release":
                     if (owner) dpm.clearDeviceOwnerApp(ctx.getPackageName());
                     ok = true;
@@ -116,6 +126,28 @@ public class Command extends Instrumentation {
             }
             return commit(ctx, id, owner ? 120 : 300, s -> session.commit(s));
         }
+    }
+
+    /** 透明な WakeActivity を開いて画面をつけ、ロック画面を外す。デバイス オーナーなので裏からでも開ける */
+    private static String[] wake(Context ctx) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        WakeActivity.latch = latch;
+        WakeActivity.dismiss = null;
+        Intent intent = new Intent(ctx, WakeActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION
+                        | Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS);
+        ctx.startActivity(intent);
+        boolean answered = latch.await(10, TimeUnit.SECONDS);
+        // ロック画面が外れたあとの状態が落ち着くまで少し待つ
+        Thread.sleep(300);
+        PowerManager pm = ctx.getSystemService(PowerManager.class);
+        KeyguardManager km = ctx.getSystemService(KeyguardManager.class);
+        boolean on = pm.isInteractive();
+        boolean locked = km.isKeyguardLocked();
+        String d = answered ? WakeActivity.dismiss : "no-answer";
+        if (on && !locked) return new String[]{"0", "awake（" + d + "）"};
+        return new String[]{"-1", (on ? "screen-on-but-locked" : "screen-off") + "（" + d
+                + (km.isKeyguardSecure() ? "、PIN などのロックあり" : "") + "）"};
     }
 
     private static String[] uninstall(Context ctx, String pkg) throws Exception {

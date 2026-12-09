@@ -25,6 +25,7 @@ adb install -r app.apk                       # プロファイルの adb 関数 
 adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
 adb shell am instrument -w -e cmd uninstall -e pkg <パッケージ名> jp.dngg.silentinstaller/.Command
 adb shell am instrument -w -e cmd lock jp.dngg.silentinstaller/.Command      # 画面を消してロックする（v1.1.0 から）
+adb shell am instrument -w -e cmd wake jp.dngg.silentinstaller/.Command      # 画面をつけてロック画面を外す（v1.2.0 から）
 adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # 管理者を外す（初期化は要らない）
 ```
 
@@ -50,6 +51,18 @@ Redmi は `input keyevent KEYCODE_SLEEP` が拒否され、USB 給電中は「�
 - **更新しただけでは `force-lock` が効かない**（`No active admin ... for policy #3`）。管理者の権限は起動時に読み直されるので、**端末を 1 回再起動する**
 - 再起動後、Redmi で `lock` → 画面が消えた（Awake → Asleep）。USB 給電中でも消えたまま
 - QR が読み込む Release v1.0.0 の APK は `force-lock` なし。初期化して登録し直したときは、この版に更新して再起動する
+
+## 画面をつける `wake`（v1.2.0、2026-12-09）
+
+Redmi は USB 給電中に一度寝ると、PC からつけられなかった（`input keyevent KEYCODE_WAKEUP` は INJECT_EVENTS がなくて拒否される）。
+そこで管理者アプリが透明な画面（`WakeActivity`）を開き、`setTurnScreenOn` で画面をつけ、`requestDismissKeyguard` でロック画面を外す。
+デバイス オーナーなので、裏からでもこの画面を開ける。何も表示せず、すぐ閉じる。
+
+- 結果は `result=awake（dismissed）`（寝ていた → つけてロック画面を外した）か `result=awake（not-locked）`（もともと起きていた）。どちらも `ok=true`
+- 画面がつかなかったときは `ok=false` で `result=screen-off（…）`、ロック画面が残ったときは `result=screen-on-but-locked（…）`
+- **PIN などのロックをかけているときは外せない**（`…、PIN などのロックあり` と出る）。Redmi は今ロックなし（スワイプだけ）
+- `force-lock` のような管理者の権限は使わないので、**更新のあと再起動しなくても効く**
+- Redmi で確かめたこと：`lock` → Asleep・ロック画面あり → `wake` → Awake・ロック画面なし → `am start` で設定アプリが前に出た。寝かせて 1 分以上たってからでも同じ。もともと起きているときに呼んでも、前のアプリはそのまま
 
 ## 初期化の前にやること
 
