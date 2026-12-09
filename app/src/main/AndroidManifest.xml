@@ -44,6 +44,16 @@
             </intent-filter>
         </activity>
 
+        <!-- PC からの wake で画面をつけてロック画面を外す、透明な画面（アプリの中だけで使う） -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- インストール結果の受け口（アプリの中だけで使う） -->
         <receiver
             android:name=".InstallResultReceiver"
