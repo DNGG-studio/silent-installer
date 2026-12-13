@@ -88,6 +88,29 @@ public class Command extends Instrumentation {
                     result = r[1];
                     break;
                 }
+                case "grant": {
+                    // アプリの実行時の許可（Bluetooth・付近のデバイスなど）を与える。
+                    // Redmi は pm grant が拒否され（GRANT_RUNTIME_PERMISSIONS がない）、許可の画面も PC からタップできないため
+                    String pkg = args.getString("pkg");
+                    String perms = args.getString("perms");
+                    if (pkg == null || perms == null) throw new IllegalArgumentException("pkg と perms（コンマ区切り）が要ります");
+                    if (!owner) throw new IllegalStateException("デバイスオーナーではありません");
+                    android.content.ComponentName admin = new android.content.ComponentName(ctx, AdminReceiver.class);
+                    StringBuilder sb = new StringBuilder();
+                    ok = true;
+                    for (String perm : perms.split(",")) {
+                        perm = perm.trim();
+                        if (perm.isEmpty()) continue;
+                        if (!perm.contains(".")) perm = "android.permission." + perm;
+                        boolean g = dpm.setPermissionGrantState(admin, pkg, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED);
+                        // 固定のままだと設定の画面から外せないので、与えたあとは「アプリ側で決める」に戻す（与えた状態は残る）
+                        if (g) dpm.setPermissionGrantState(admin, pkg, perm, DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT);
+                        ok &= g;
+                        sb.append(sb.length() > 0 ? "," : "").append(perm.replace("android.permission.", "")).append(g ? "=granted" : "=failed");
+                    }
+                    result = sb.toString();
+                    break;
+                }
                 case "release":
                     if (owner) dpm.clearDeviceOwnerApp(ctx.getPackageName());
                     ok = true;
