@@ -26,6 +26,7 @@ adb shell am instrument -w -e cmd status jp.dngg.silentinstaller/.Command
 adb shell am instrument -w -e cmd uninstall -e pkg <パッケージ名> jp.dngg.silentinstaller/.Command
 adb shell am instrument -w -e cmd lock jp.dngg.silentinstaller/.Command      # 画面を消してロックする（v1.1.0 から）
 adb shell am instrument -w -e cmd wake jp.dngg.silentinstaller/.Command      # 画面をつけてロック画面を外す（v1.2.0 から）
+adb shell am instrument -w -e cmd grant -e pkg <パッケージ名> -e perms BLUETOOTH_SCAN,NEARBY_WIFI_DEVICES jp.dngg.silentinstaller/.Command  # 実行時の許可を与える（v1.3.0 から）
 adb shell am instrument -w -e cmd release jp.dngg.silentinstaller/.Command   # 管理者を外す（初期化は要らない）
 ```
 
@@ -63,6 +64,17 @@ Redmi は USB 給電中に一度寝ると、PC からつけられなかった（
 - **PIN などのロックをかけているときは外せない**（`…、PIN などのロックあり` と出る）。Redmi は今ロックなし（スワイプだけ）
 - `force-lock` のような管理者の権限は使わないので、**更新のあと再起動しなくても効く**
 - Redmi で確かめたこと：`lock` → Asleep・ロック画面あり → `wake` → Awake・ロック画面なし → `am start` で設定アプリが前に出た。寝かせて 1 分以上たってからでも同じ。もともと起きているときに呼んでも、前のアプリはそのまま
+
+## 実行時の許可を与える `grant`（v1.3.0、2026-12-13）
+
+Redmi は `pm grant` が拒否され（`GRANT_RUNTIME_PERMISSIONS` がない。MIUI の「USB デバッグ（セキュリティ設定）」は SIM が要るので入れられない）、許可の確認の画面も PC からタップできない。
+そこでデバイス オーナーの `DevicePolicyManager.setPermissionGrantState` で与える。
+
+- `perms` はコンマ区切り。`android.permission.` は省いてよい（`BLUETOOTH_SCAN` → `android.permission.BLUETOOTH_SCAN`）
+- 結果は `result=BLUETOOTH_SCAN=granted,…`。1 つでも失敗すると `ok=false`（マニフェストにない許可・端末の Android にない許可は `failed`）
+- 与えたあと「アプリ側で決める」（`PERMISSION_GRANT_STATE_DEFAULT`）に戻すので、許可は残ったまま、設定の画面やアプリから外せる（固定にはしない）
+- 管理者の権限（policy）は増やしていないので、**更新のあと再起動しなくても効く**
+- Redmi で確かめたこと：ジャイロカート（jp.dngg.gyrokart）に BLUETOOTH_SCAN・BLUETOOTH_ADVERTISE・BLUETOOTH_CONNECT・NEARBY_WIFI_DEVICES を与え、`dumpsys package` で `granted=true`。そのまま Nearby Connections で ZTE と対戦できた
 
 ## 初期化の前にやること
 
